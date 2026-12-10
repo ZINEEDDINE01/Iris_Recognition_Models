@@ -1,0 +1,83 @@
+# iris_bench configuration. Everything here can be overridden from the CLI.
+seed: 42
+img_size: 64
+label_mode: eye            # eye = subject+side is one identity | subject
+test_frac: 0.2             # per-class image-disjoint split (>=1 test and >=1 train image per class)
+n_seeds: 5
+pca_variance: 0.90
+inner_cv_folds: 3
+xgb_max_classes: 100       # XGBoost trains n_classes trees per round: skipped above this (logged)
+classifiers: [logreg, svm_linear, svm_rbf, knn, rf, mlp, xgb]
+n_jobs: 1                  # explicit; classical feature extraction workers
+
+# Root folders. Edit if your disk layout differs (Windows raw paths are fine).
+datasets:
+  casia:  {root: 'C:\Users\Lenovo\Desktop\MEEMD MODEL\Datasets\CASIA-Iris-Interval', gray: gray}
+  mmu:    {root: 'C:\Users\Lenovo\Desktop\MEEMD MODEL\Datasets\MMU-Iris-Database',   gray: gray}
+  iitd:   {root: 'C:\Users\Lenovo\Desktop\MEEMD MODEL\Datasets\IITD',                gray: gray}
+  ubiris: {root: 'C:\Users\Lenovo\Desktop\MEEMD MODEL\Datasets\UBIRIS.v2',            gray: green}
+
+# Path layouts as regexes on the posix path relative to the root. Named groups:
+# subject, eye (L|R, optional), session (optional). Files that do not match are a hard error.
+# These are ASSUMPTIONS to be confirmed by `--discover-only`; edit them to fit the real tree.
+layouts:
+  casia:  '^(?P<subject>\d+)/(?P<eye>[LR])/[^/]+$'
+  mmu:    '^(?P<subject>\d+)/(?P<eye>left|right)/[^/]+$'
+  iitd:   '^(?P<subject>\d+)/[^/]*?(?P<eye>[LR])\.[^/.]+$'
+  ubiris: '^(?:.*/)?C(?P<subject>\d+)_S(?P<session>\d+)_I\d+\.[^/.]+$'
+
+preprocess: {clahe: false, hough: false}
+
+# Feature branches. type: meemd | lbp | hog | gabor | loggabor | dwt | cnn
+branches:
+  meemd_ref:    {type: meemd, signal: flat,    trials: 10, max_imf: 5, noise_width: 0.01}   # published config
+  meemd_flat32: {type: meemd, signal: flat32,  trials: 10, max_imf: 5, noise_width: 0.01}
+  meemd_t5:     {type: meemd, signal: flat32,  trials: 5,  max_imf: 5, noise_width: 0.01}
+  meemd_t1:     {type: meemd, signal: flat32,  trials: 1,  max_imf: 5, noise_width: 0.01}
+  meemd_meanrow: {type: meemd, signal: meanrow, trials: 10, max_imf: 5, noise_width: 0.01}
+  meemd_rows:   {type: meemd, signal: rowwise, trials: 5,  max_imf: 5, noise_width: 0.01, row_step: 4}
+  meemd_memd:   {type: meemd, signal: memd,    trials: 0,  max_imf: 5, noise_width: 0.01, channels: 8, n_dirs: 16}
+  emd_flat32:   {type: meemd, signal: flat32,  trials: 0,  max_imf: 5}                      # plain EMD
+  lbp:          {type: lbp, P: 8, R: 1}
+  hog:          {type: hog}
+  gabor:        {type: gabor}
+  loggabor:     {type: loggabor}
+  dwt:          {type: dwt}
+  vgg16_flat:   {type: cnn, arch: vgg16, pool: flat}
+  vgg16_gap:    {type: cnn, arch: vgg16, pool: gap}
+  resnet50_gap: {type: cnn, arch: resnet50, pool: gap}
+  resnet152_gap: {type: cnn, arch: resnet152, pool: gap}
+  mobilenetv2_gap:   {type: cnn, arch: mobilenetv2, pool: gap}
+  efficientnetb0_gap: {type: cnn, arch: efficientnetb0, pool: gap}
+
+# Methods = fusion of branches (identical splits for all).
+methods:
+  meemd_only:        [meemd_ref]
+  lbp_only:          [lbp]
+  vgg16_flat_only:   [vgg16_flat]
+  vgg16_gap_only:    [vgg16_gap]
+  hog_only:          [hog]
+  gabor_only:        [gabor]
+  loggabor_only:     [loggabor]
+  dwt_only:          [dwt]
+  emd_only:          [emd_flat32]
+  mobilenetv2_only:  [mobilenetv2_gap]
+  efficientnetb0_only: [efficientnetb0_gap]
+  resnet50_only:     [resnet50_gap]
+  ref_meemd_lbp_vgg16:        [meemd_ref, lbp, vgg16_flat]      # published reference
+  heavy_meemd_lbp_vgg16_r152: [meemd_ref, lbp, vgg16_flat, resnet152_gap]
+  fast_meemd_lbp:             [meemd_flat32, lbp]
+  fast_meemd_lbp_mobilenet:   [meemd_flat32, lbp, mobilenetv2_gap]
+  fast_meemd_lbp_effnet:      [meemd_flat32, lbp, efficientnetb0_gap]
+  lbp_mobilenet:              [lbp, mobilenetv2_gap]
+  gabor_lbp_mobilenet:        [gabor, lbp, mobilenetv2_gap]
+
+# Paired comparisons (A vs B) for McNemar
+comparisons:
+  - [ref_meemd_lbp_vgg16, vgg16_flat_only]
+  - [ref_meemd_lbp_vgg16, meemd_only]
+  - [fast_meemd_lbp_mobilenet, ref_meemd_lbp_vgg16]
+
+# MEEMD variant study (accuracy vs ms/image): branch names from `branches`
+meemd_study: [meemd_ref, meemd_flat32, meemd_t5, meemd_t1, meemd_meanrow, meemd_rows, meemd_memd, emd_flat32]
+study_classifiers: [logreg, svm_rbf]   # fixed small set for the MEEMD variant study (speed)

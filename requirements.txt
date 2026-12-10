@@ -1,0 +1,19 @@
+# Your pinned environment (Windows, conda env iris_env, Python 3.10) -- do NOT upgrade numpy:
+numpy==1.26.4
+scikit-learn==1.4.2
+tensorflow==2.21.*      # CPU
+EMD-signal==1.9.0       # PyEMD
+xgboost
+opencv-python-headless
+scikit-image
+PyWavelets
+scipy
+pandas
+matplotlib
+psutil
+joblib
+threadpoolctl
+pyyaml
+tabulate
+nbformat
+pytest
