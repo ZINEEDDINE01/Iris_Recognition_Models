@@ -102,7 +102,11 @@ def branch_features(name: str, cfg: dict, imgs: np.ndarray, img_size: int, seed:
     else:
         from joblib import Parallel, delayed
         chunks = np.array_split(imgs, max(n_jobs * 4, 1))
-        feats = np.concatenate(Parallel(n_jobs=n_jobs, backend="loky")(delayed(_extract_chunk)(cfg, img_size, seed, c) for c in chunks if len(c)))
+        try:
+            feats = np.concatenate(Parallel(n_jobs=n_jobs, backend="loky")(delayed(_extract_chunk)(cfg, img_size, seed, c) for c in chunks if len(c)))
+        except Exception as exc:                 # e.g. DLL/entry-point errors in worker processes on Windows
+            log.warning("parallel extraction of %s failed (%s: %s) -> falling back to a single process (n_jobs=1)", name, type(exc).__name__, exc)
+            feats = _extract_chunk(cfg, img_size, seed, imgs)
     feats = feats.astype(np.float32)
     np.save(f, feats)
     log.info("branch %-18s %s extracted in %.1fs (%.1f ms/img wall, n_jobs=%d)", name, feats.shape, time.time() - t0,
@@ -317,12 +321,18 @@ def main(argv: Optional[List[str]] = None) -> None:
             feats[b] = branch_features(b, cfg["branches"][b], imgs, a.img_size, seed0, cache, tag, imgs_key, n_jobs)
         except Exception as exc:
             log.error("branch %s unavailable (%s) -> methods using it are skipped", b, exc)
+    failed = [b for b in needed if b not in feats]
     methods = {m: br for m, br in methods.items() if all(b in feats for b in br)}
+    if not methods:
+        raise RuntimeError(f"no method can run: feature branches failed {failed}. See the ERROR lines above for the cause "
+                           "(typically a broken package/DLL in the kernel's environment).")
+    if failed:
+        log.warning("skipped methods needing branches %s", failed)
 
     meta = {"dataset": a.dataset, "label_mode": a.label_mode, "img_size": a.img_size, "protocol": a.protocol,
             "n_classes": len(le.classes_), "n_images": len(df)}
     if not a.skip_sanity:
-        first = next(iter(methods.values()), None) or [study[0]]
+        first = next(iter(methods.values()))
         sanity_checks(np.concatenate([feats[b] for b in first], 1), y, df, splits, cfg, out)
 
     # ---- evaluation (resumable) ----------------------------------------------------------
