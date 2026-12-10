@@ -146,3 +146,9 @@ def test_vgg16_macs_and_params_known_values():
     m, _ = _build("vgg16", 224, "gap", None)
     assert abs(count_macs(m) / 1e9 - 15.35) < 0.1          # VGG16 conv trunk @224x224 ~ 15.35 GMACs
     assert m.count_params() == 14_714_688
+
+
+def test_numpy_lbp_fallback_matches_skimage():
+    from skimage.feature import local_binary_pattern
+    from iris_bench.features.lbp import lbp_uniform_numpy
+    assert np.array_equal(local_binary_pattern(IMG, 8, 1, method="uniform").astype(int), lbp_uniform_numpy(IMG))

@@ -16,6 +16,7 @@ Then: **Step 0** dataset discovery → **Step 1** smoke test (MMU) → **Step 2*
 Protocol: split first (image-disjoint, stratified) → `StandardScaler → PCA(90%) → classifier` fitted on **train only** → classifier/hyper-parameters chosen by inner CV on train → test scored once.
 Latency is measured **end to end** (image file → identity, batch 1) in a fresh subprocess, with 1 thread and default threads.
 Every number comes from running this notebook; nothing is hard-coded. Results are saved in `results/<run>/` (CSV + `report.md` + PNG figures)."""),
+         C((ROOT / 'tools' / 'env_check_cell.py').read_text(encoding='utf-8').rstrip()),
          C("from pathlib import Path\nimport sys\nfor d in ['iris_bench', 'iris_bench/features', 'results', 'cache']:\n    Path(d).mkdir(parents=True, exist_ok=True)\n"
            "if str(Path.cwd()) not in sys.path:\n    sys.path.insert(0, str(Path.cwd()))\nprint('working dir:', Path.cwd())")]
 cells.insert(1, M("## 0. Write the package files (run once; each cell below is one source file — read or edit them if you like)"))
@@ -34,7 +35,7 @@ ROOTS = {                                   # folder of each dataset (raw string
 SEEDS = 5                                   # seeds per method (mean ± std)
 LABEL_MODE = "eye"                          # "eye" (subject+side = 1 identity) or "subject"
 CLASSIFIERS = "logreg,svm_linear,svm_rbf,knn,rf,mlp,xgb"   # inner CV picks the best on TRAIN only; shorten to go faster, e.g. "logreg,svm_rbf,rf"
-N_JOBS = 2                                  # workers for classical feature extraction (keep low with ~3 GB RAM)
+N_JOBS = 1                                  # 1 = run in this process (most robust). 2-3 = parallel workers (faster MEEMD, more RAM)
 N_LATENCY = 200                             # images timed per method (>= 200)
 RUN_SELF_TEST = False                       # True = run the whole chain on SYNTHETIC images (plumbing check only; accuracies are meaningless)
 # ----------------------------------------------------------------------------
